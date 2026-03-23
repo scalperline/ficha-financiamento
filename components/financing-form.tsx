@@ -11,12 +11,15 @@ import {
   Loader2,
   Building2,
   CreditCard,
+  CalendarDays,
 } from "lucide-react";
 import { FormSection } from "@/components/form-section";
 import { FieldWrapper, FormInput, FormSelect } from "@/components/form-field-item";
 import { Button } from "@/components/ui/button";
+import { Calendar } from "@/components/ui/calendar";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { maskCPF, maskPhone, maskCEP, maskCNPJ, maskCNH, maskCurrency } from "@/lib/masks";
+import { maskCPF, maskPhone, maskCEP, maskCNPJ, maskCNH, maskCurrency, maskDate } from "@/lib/masks";
 
 const FORM_SUBMIT_URL = "https://formsubmit.co/gbr.angelo1998@gmail.com";
 
@@ -79,7 +82,21 @@ const initialFormData: FormData = {
   cargo: "", dataAdmissao: "", renda: "",
 };
 
-type MaskedField = "cpf" | "celular" | "telefoneResidencial" | "cep" | "ref1Telefone" | "ref2Telefone" | "cnpj" | "cnh" | "empresaCep" | "empresaTelefone" | "renda";
+type MaskedField =
+  | "cpf"
+  | "celular"
+  | "telefoneResidencial"
+  | "cep"
+  | "ref1Telefone"
+  | "ref2Telefone"
+  | "cnpj"
+  | "cnh"
+  | "dataNascimento"
+  | "dataEmissao"
+  | "dataAdmissao"
+  | "empresaCep"
+  | "empresaTelefone"
+  | "renda";
 
 const maskedFields: Record<MaskedField, (v: string) => string> = {
   cpf: maskCPF,
@@ -90,6 +107,9 @@ const maskedFields: Record<MaskedField, (v: string) => string> = {
   ref2Telefone: maskPhone,
   cnpj: maskCNPJ,
   cnh: maskCNH,
+  dataNascimento: maskDate,
+  dataEmissao: maskDate,
+  dataAdmissao: maskDate,
   empresaCep: maskCEP,
   empresaTelefone: maskPhone,
   renda: maskCurrency,
@@ -120,23 +140,41 @@ const uppercasedFields: ReadonlySet<keyof FormData> = new Set([
   "cargo",
 ]);
 
+function parseBRDate(value: string): Date | undefined {
+  const [dd, mm, yyyy] = value.split("/");
+  const day = Number(dd);
+  const month = Number(mm);
+  const year = Number(yyyy);
+  if (!day || !month || !year) return undefined;
+  if (year < 1900 || year > 2100) return undefined;
+  const date = new Date(year, month - 1, day);
+  if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day) return undefined;
+  return date;
+}
+
+function formatBRDate(date: Date): string {
+  return date.toLocaleDateString("pt-BR");
+}
+
 export function FinancingForm() {
   const [formData, setFormData] = useState<FormData>(initialFormData);
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
   const [errors, setErrors] = useState<Partial<Record<keyof FormData, string>>>({});
 
-  function handleChange(e: ChangeEvent<HTMLInputElement | HTMLSelectElement>) {
-    const { name, value } = e.target;
-    const maskFn = maskedFields[name as MaskedField];
+  function setFieldValue(field: keyof FormData, value: string) {
+    const maskFn = maskedFields[field as MaskedField];
     let finalValue = maskFn ? maskFn(value) : value;
-    if (uppercasedFields.has(name as keyof FormData)) {
+    if (uppercasedFields.has(field)) {
       finalValue = finalValue.toLocaleUpperCase("pt-BR");
     }
-    setFormData((prev) => ({ ...prev, [name]: finalValue }));
-    if (errors[name as keyof FormData]) {
-      setErrors((prev) => ({ ...prev, [name]: undefined }));
-    }
+    setFormData((prev) => ({ ...prev, [field]: finalValue }));
+    setErrors((prev) => (prev[field] ? { ...prev, [field]: undefined } : prev));
+  }
+
+  function handleChange(e: ChangeEvent<HTMLInputElement | HTMLSelectElement>) {
+    const { name, value } = e.target;
+    setFieldValue(name as keyof FormData, value);
   }
 
   function validate(): boolean {
@@ -199,6 +237,65 @@ export function FinancingForm() {
     }
   }
 
+  function DateField({
+    label,
+    name,
+    required,
+    className,
+  }: {
+    label: string;
+    name: "dataNascimento" | "dataEmissao" | "dataAdmissao";
+    required?: boolean;
+    className?: string;
+  }) {
+    const [open, setOpen] = useState(false);
+    const selectedDate = parseBRDate(formData[name]);
+
+    return (
+      <FieldWrapper label={label} required={required} className={className}>
+        <div className="relative">
+          <FormInput
+            name={name}
+            value={formData[name]}
+            onChange={handleChange}
+            placeholder="DD/MM/AAAA"
+            inputMode="numeric"
+            autoComplete="off"
+            className="pr-10"
+            required={required}
+            aria-required={required ? "true" : undefined}
+          />
+          <Popover open={open} onOpenChange={setOpen}>
+            <PopoverTrigger asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                className="absolute right-1 top-1/2 -translate-y-1/2"
+                aria-label={`Abrir calendário para ${label}`}
+              >
+                <CalendarDays className="w-4 h-4" />
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent className="w-auto p-0" align="end">
+              <Calendar
+                mode="single"
+                selected={selectedDate}
+                onSelect={(date) => {
+                  if (!date) return;
+                  setFieldValue(name, formatBRDate(date));
+                  setOpen(false);
+                }}
+                initialFocus
+              />
+            </PopoverContent>
+          </Popover>
+        </div>
+        {errors[name] && <span className="text-xs text-destructive">{errors[name]}</span>}
+      </FieldWrapper>
+    );
+  }
+
   if (success) {
     return (
       <div className="flex flex-col items-center justify-center min-h-[60vh] gap-6 text-center px-4">
@@ -244,17 +341,7 @@ export function FinancingForm() {
               {errors.nome && <span className="text-xs text-destructive">{errors.nome}</span>}
             </FieldWrapper>
 
-            <FieldWrapper label="Data de Nascimento" required>
-              <FormInput
-                type="date"
-                name="dataNascimento"
-                value={formData.dataNascimento}
-                onChange={handleChange}
-                required
-                aria-required="true"
-              />
-              {errors.dataNascimento && <span className="text-xs text-destructive">{errors.dataNascimento}</span>}
-            </FieldWrapper>
+            <DateField label="Data de Nascimento" name="dataNascimento" required />
 
             <FieldWrapper label="Estado Civil">
               <FormSelect name="estadoCivil" value={formData.estadoCivil} onChange={handleChange} placeholder="Selecione">
@@ -308,9 +395,7 @@ export function FinancingForm() {
               <FormInput name="orgaoEmissor" value={formData.orgaoEmissor} onChange={handleChange} placeholder="Ex: SSP/SP" />
             </FieldWrapper>
 
-            <FieldWrapper label="Data de Emissão do RG">
-              <FormInput type="date" name="dataEmissao" value={formData.dataEmissao} onChange={handleChange} />
-            </FieldWrapper>
+            <DateField label="Data de Emissão do RG" name="dataEmissao" />
 
             <FieldWrapper label="Filiação" className="md:col-span-2">
               <FormInput name="filiacao" value={formData.filiacao} onChange={handleChange} placeholder="Nome da mãe ou responsável" />
@@ -615,9 +700,7 @@ export function FinancingForm() {
               {errors.cargo && <span className="text-xs text-destructive">{errors.cargo}</span>}
             </FieldWrapper>
 
-            <FieldWrapper label="Data de Admissão">
-              <FormInput type="date" name="dataAdmissao" value={formData.dataAdmissao} onChange={handleChange} />
-            </FieldWrapper>
+            <DateField label="Data de Admissão" name="dataAdmissao" />
 
             <FieldWrapper label="RENDA MENSAL BRUTA" required className="md:col-span-2">
               <FormInput
