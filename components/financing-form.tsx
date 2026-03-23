@@ -156,6 +156,75 @@ function formatBRDate(date: Date): string {
   return date.toLocaleDateString("pt-BR");
 }
 
+type DateFieldName = "dataNascimento" | "dataEmissao" | "dataAdmissao";
+
+function DateFieldInput({
+  label,
+  name,
+  value,
+  required,
+  className,
+  error,
+  onChange,
+  onPickDate,
+}: {
+  label: string;
+  name: DateFieldName;
+  value: string;
+  required?: boolean;
+  className?: string;
+  error?: string;
+  onChange: (e: ChangeEvent<HTMLInputElement>) => void;
+  onPickDate: (value: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const selectedDate = parseBRDate(value);
+
+  return (
+    <FieldWrapper label={label} required={required} className={className}>
+      <div className="relative">
+        <FormInput
+          name={name}
+          value={value}
+          onChange={onChange}
+          placeholder="DD/MM/AAAA"
+          inputMode="numeric"
+          autoComplete="off"
+          className="pr-10"
+          required={required}
+          aria-required={required ? "true" : undefined}
+        />
+        <Popover open={open} onOpenChange={setOpen}>
+          <PopoverTrigger asChild>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              className="absolute right-1 top-1/2 -translate-y-1/2"
+              aria-label={`Abrir calendário para ${label}`}
+            >
+              <CalendarDays className="w-4 h-4" />
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent className="w-auto p-0" align="end">
+            <Calendar
+              mode="single"
+              selected={selectedDate}
+              onSelect={(date) => {
+                if (!date) return;
+                onPickDate(formatBRDate(date));
+                setOpen(false);
+              }}
+              initialFocus
+            />
+          </PopoverContent>
+        </Popover>
+      </div>
+      {error && <span className="text-xs text-destructive">{error}</span>}
+    </FieldWrapper>
+  );
+}
+
 export function FinancingForm() {
   const [formData, setFormData] = useState<FormData>(initialFormData);
   const [loading, setLoading] = useState(false);
@@ -237,65 +306,6 @@ export function FinancingForm() {
     }
   }
 
-  function DateField({
-    label,
-    name,
-    required,
-    className,
-  }: {
-    label: string;
-    name: "dataNascimento" | "dataEmissao" | "dataAdmissao";
-    required?: boolean;
-    className?: string;
-  }) {
-    const [open, setOpen] = useState(false);
-    const selectedDate = parseBRDate(formData[name]);
-
-    return (
-      <FieldWrapper label={label} required={required} className={className}>
-        <div className="relative">
-          <FormInput
-            name={name}
-            value={formData[name]}
-            onChange={handleChange}
-            placeholder="DD/MM/AAAA"
-            inputMode="numeric"
-            autoComplete="off"
-            className="pr-10"
-            required={required}
-            aria-required={required ? "true" : undefined}
-          />
-          <Popover open={open} onOpenChange={setOpen}>
-            <PopoverTrigger asChild>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                className="absolute right-1 top-1/2 -translate-y-1/2"
-                aria-label={`Abrir calendário para ${label}`}
-              >
-                <CalendarDays className="w-4 h-4" />
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent className="w-auto p-0" align="end">
-              <Calendar
-                mode="single"
-                selected={selectedDate}
-                onSelect={(date) => {
-                  if (!date) return;
-                  setFieldValue(name, formatBRDate(date));
-                  setOpen(false);
-                }}
-                initialFocus
-              />
-            </PopoverContent>
-          </Popover>
-        </div>
-        {errors[name] && <span className="text-xs text-destructive">{errors[name]}</span>}
-      </FieldWrapper>
-    );
-  }
-
   if (success) {
     return (
       <div className="flex flex-col items-center justify-center min-h-[60vh] gap-6 text-center px-4">
@@ -341,7 +351,15 @@ export function FinancingForm() {
               {errors.nome && <span className="text-xs text-destructive">{errors.nome}</span>}
             </FieldWrapper>
 
-            <DateField label="Data de Nascimento" name="dataNascimento" required />
+            <DateFieldInput
+              label="Data de Nascimento"
+              name="dataNascimento"
+              value={formData.dataNascimento}
+              required
+              error={errors.dataNascimento}
+              onChange={handleChange}
+              onPickDate={(value) => setFieldValue("dataNascimento", value)}
+            />
 
             <FieldWrapper label="Estado Civil">
               <FormSelect name="estadoCivil" value={formData.estadoCivil} onChange={handleChange} placeholder="Selecione">
@@ -395,7 +413,14 @@ export function FinancingForm() {
               <FormInput name="orgaoEmissor" value={formData.orgaoEmissor} onChange={handleChange} placeholder="Ex: SSP/SP" />
             </FieldWrapper>
 
-            <DateField label="Data de Emissão do RG" name="dataEmissao" />
+            <DateFieldInput
+              label="Data de Emissão do RG"
+              name="dataEmissao"
+              value={formData.dataEmissao}
+              error={errors.dataEmissao}
+              onChange={handleChange}
+              onPickDate={(value) => setFieldValue("dataEmissao", value)}
+            />
 
             <FieldWrapper label="Filiação" className="md:col-span-2">
               <FormInput name="filiacao" value={formData.filiacao} onChange={handleChange} placeholder="Nome da mãe ou responsável" />
@@ -700,7 +725,14 @@ export function FinancingForm() {
               {errors.cargo && <span className="text-xs text-destructive">{errors.cargo}</span>}
             </FieldWrapper>
 
-            <DateField label="Data de Admissão" name="dataAdmissao" />
+            <DateFieldInput
+              label="Data de Admissão"
+              name="dataAdmissao"
+              value={formData.dataAdmissao}
+              error={errors.dataAdmissao}
+              onChange={handleChange}
+              onPickDate={(value) => setFieldValue("dataAdmissao", value)}
+            />
 
             <FieldWrapper label="RENDA MENSAL BRUTA" required className="md:col-span-2">
               <FormInput
