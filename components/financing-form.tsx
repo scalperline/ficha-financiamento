@@ -619,7 +619,7 @@ export function FinancingForm() {
               <FormInput type="date" name="dataAdmissao" value={formData.dataAdmissao} onChange={handleChange} />
             </FieldWrapper>
 
-            <FieldWrapper label="Renda Mensal" required className="md:col-span-2">
+            <FieldWrapper label="RENDA MENSAL BRUTA" required className="md:col-span-2">
               <FormInput
                 name="renda"
                 value={formData.renda}
